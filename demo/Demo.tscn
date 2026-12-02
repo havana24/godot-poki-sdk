@@ -1,0 +1,48 @@
+[gd_scene load_steps=2 format=2]
+[ext_resource path="res://demo/Demo.gd" type="Script" id=1]
+
+[node name="Demo" type="CenterContainer"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+pause_mode = 2
+script = ExtResource( 1 )
+
+[node name="Card" type="VBoxContainer" parent="."]
+rect_min_size = Vector2( 340, 0 )
+custom_constants/separation = 12
+
+[node name="Title" type="Label" parent="Card"]
+text = "Signal Sprint"
+align = 1
+
+[node name="Status" type="Label" parent="Card"]
+align = 1
+
+[node name="Play" type="Button" parent="Card"]
+text = "Play"
+
+[node name="Tap" type="Button" parent="Card"]
+text = "Pulse"
+
+[node name="Pause" type="Button" parent="Card"]
+text = "Pause"
+
+[node name="Reward" type="Button" parent="Card"]
+text = "▶ Watch video for a bonus pulse"
+
+[node name="Menu" type="Button" parent="Card"]
+text = "Menu"
+
+[node name="Clock" type="Timer" parent="."]
+wait_time = 8.0
+one_shot = true
+pause_mode = 1
+
+[node name="Tone" type="AudioStreamPlayer" parent="."]
+
+[connection signal="pressed" from="Card/Play" to="." method="play"]
+[connection signal="pressed" from="Card/Tap" to="." method="pulse"]
+[connection signal="pressed" from="Card/Pause" to="." method="pause"]
+[connection signal="pressed" from="Card/Reward" to="." method="reward"]
+[connection signal="pressed" from="Card/Menu" to="." method="menu"]
+[connection signal="timeout" from="Clock" to="." method="lose"]

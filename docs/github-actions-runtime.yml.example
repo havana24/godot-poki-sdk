@@ -1,0 +1,16 @@
+name: Godot 3 runtime
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch Godot 3.6.3
+        run: |
+          curl -fsSLo godot.zip https://github.com/godotengine/godot/releases/download/3.6.3-stable/Godot_v3.6.3-stable_x11.64.zip
+          unzip godot.zip
+      - name: Run runtime tests
+        run: |
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a ./Godot_v3.6.3-stable_x11.64 --path . --audio-driver Dummy --no-window -s res://tests/runtime.gd

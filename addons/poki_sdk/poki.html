@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>$GODOT_PROJECT_NAME</title>
+$GODOT_HEAD_INCLUDE
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#0b2d53;color:#e0f5ff}
+#canvas{display:block;width:100%;height:100%;touch-action:none;outline:0}
+#status{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font:16px system-ui}
+#status[hidden]{display:none}
+</style>
+<script async src="https://game-cdn.poki.com/scripts/v2/poki-sdk.js" id="poki-sdk"></script>
+</head>
+<body>
+<script src="$GODOT_URL"></script>
+<canvas id="canvas" tabindex="0">This game requires WebGL.</canvas>
+<div id="status" role="status">Loading…</div>
+<script>
+(() => {
+    const canvas = document.getElementById('canvas');
+    const status = document.getElementById('status');
+    const loader = document.getElementById('poki-sdk');
+    let blocked = false;
+    const methods = new Set(['gameLoadingFinished', 'gameplayStart', 'gameplayStop',
+        'commercialBreak', 'rewardedBreak', 'shareableURL', 'getURLParam',
+        'movePill', 'openExternalLink', 'measure']);
+    const initialized = new Promise((resolve, reject) => {
+        let started = false;
+        const timer = setTimeout(() => {
+            started = true;
+            reject(new Error('SDK initialization timed out'));
+        }, 8000);
+        const start = () => {
+            if (started || !window.PokiSDK) return;
+            started = true;
+            Promise.resolve().then(() => window.PokiSDK.init()).then(value => { clearTimeout(timer); resolve(value); }, error => { clearTimeout(timer); reject(error); });
+        };
+        loader.addEventListener('load', start, {once:true});
+        loader.addEventListener('error', () => reject(new Error('SDK loader unavailable')), {once:true});
+        start();
+    });
+    // The engine can run before it attaches its callback.
+    initialized.catch(() => {});
+    window.GodotPokiBridge = {
+        init(callback) {
+            initialized.then(() => callback(true, ''), error => callback(false, String(error)));
+        },
+        invoke(name, payload, callback) {
+            const sdk = window.PokiSDK;
+            if (!methods.has(name) || !sdk || typeof sdk[name] !== 'function') {
+                callback('error', 'SDK method unavailable: ' + name);
+                return;
+            }
+            let settled = false;
+            let shown = false;
+            const finish = (phase, value) => {
+                if (settled) return;
+                settled = true;
+                callback(phase, value);
+            };
+            try {
+                const args = JSON.parse(payload);
+                const isAd = name === 'commercialBreak' || name === 'rewardedBreak';
+                if (isAd) args.push(() => {
+                    if (settled || shown) return;
+                    shown = true;
+                    callback('shown', null);
+                });
+                Promise.resolve(sdk[name](...args)).then(
+                    value => finish('done', value === undefined ? null : value),
+                    error => finish('error', String(error))
+                );
+            } catch (error) {
+                finish('error', String(error));
+            }
+        },
+        blockInput(value) { blocked = value; }
+    };
+    const gameEvent = event => event.target === canvas ||
+        (event.target === document.body && document.activeElement === canvas);
+    for (const type of ['keydown', 'keyup', 'pointerdown', 'pointerup', 'click', 'touchstart', 'touchend', 'wheel']) {
+        document.addEventListener(type, event => {
+            if (!gameEvent(event)) return;
+            if (blocked || type === 'wheel' || (type === 'keydown' && [' ', 'ArrowUp', 'ArrowDown'].includes(event.key))) {
+                event.preventDefault();
+                if (blocked) event.stopImmediatePropagation();
+            }
+        }, {capture:true, passive:false});
+    }
+    const engine = new Engine($GODOT_CONFIG);
+    engine.startGame({canvas, onProgress(current, total) {
+        if (total > 0) status.textContent = 'Loading… ' + Math.floor(100 * current / total) + '%';
+    }}).then(() => { status.hidden = true; }, error => {
+        status.textContent = error.message || 'The game could not start.';
+        console.error(error);
+    });
+})();
+</script>
+</body>
+</html>
